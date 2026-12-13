@@ -14,7 +14,7 @@ export const configProvider = {
   provide: 'CONFIG',
   inject: [ConfigService],
   useFactory: (config: ConfigService): AppConfig => ({
-    port: Number(config.get('PORT', 3000)),
+    port: Number(config.get<string>('PORT', '3000')),
     database: {
       driver: config.get<string>('DATABASE_DRIVER', 'postgres'),
       url: config.get<string>('DATABASE_URL'),

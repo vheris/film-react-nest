@@ -1,16 +1,10 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { FilmsRepository } from '../repository/films.repository';
+import { FilmsRepository, SessionSeats } from '../repository/films.repository';
 import { Film } from '../films/entities/film.entity';
 import { ListResponseDto } from '../common/dto/list-response.dto';
 import { CreateOrderDto, OrderResultDto } from './dto/order.dto';
-
-interface SessionSeats {
-  filmId: string;
-  sessionId: string;
-  seats: string[];
-}
 
 @Injectable()
 export class OrderService {
@@ -52,28 +46,21 @@ export class OrderService {
         throw this.error(`Место ${place} уже занято`);
       }
 
-      const key = `${ticket.film}:${ticket.session}`;
-      const group = bySession.get(key) ?? {
-        filmId: ticket.film,
-        sessionId: ticket.session,
+      const group = bySession.get(session.id) ?? {
+        filmId: film.id,
+        sessionId: session.id,
         seats: [],
       };
       if (group.seats.includes(place)) {
         throw this.error(`Место ${place} указано в заказе дважды`);
       }
       group.seats.push(place);
-      bySession.set(key, group);
+      bySession.set(session.id, group);
     }
 
-    for (const group of bySession.values()) {
-      const saved = await this.filmsRepository.takeSeats(
-        group.filmId,
-        group.sessionId,
-        group.seats,
-      );
-      if (!saved) {
-        throw this.error('Выбранные места уже заняты');
-      }
+    const saved = await this.filmsRepository.takeSeats(bySession.values());
+    if (!saved) {
+      throw this.error('Выбранные места уже заняты');
     }
 
     const items = tickets.map((ticket) => ({ ...ticket, id: randomUUID() }));

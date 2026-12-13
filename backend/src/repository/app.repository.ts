@@ -4,7 +4,7 @@ import { Repository } from 'typeorm';
 import { FilmDto, ScheduleDto } from '../films/dto/films.dto';
 import { Film } from '../films/entities/film.entity';
 import { Schedule } from '../films/entities/schedule.entity';
-import { FilmsRepository } from './films.repository';
+import { FilmsRepository, SessionSeats } from './films.repository';
 
 @Injectable()
 export class AppRepository implements FilmsRepository {
@@ -47,24 +47,31 @@ export class AppRepository implements FilmsRepository {
     );
   }
 
-  async takeSeats(
-    filmId: string,
-    sessionId: string,
-    seats: string[],
-  ): Promise<boolean> {
+  async takeSeats(groups: Iterable<SessionSeats>): Promise<boolean> {
+    // Блокируем сеансы в одном порядке, даже если билеты выбраны в разном.
+    const ordered = [...groups].sort((a, b) =>
+      a.sessionId.localeCompare(b.sessionId),
+    );
+
     return this.schedules.manager.transaction(async (manager) => {
       const schedules = manager.getRepository(Schedule);
-      const session = await schedules.findOne({
-        where: { id: sessionId, film: { id: filmId } },
-        lock: { mode: 'pessimistic_write', tables: ['schedules'] },
-      });
+      const updated: Schedule[] = [];
 
-      if (!session || seats.some((seat) => session.taken.includes(seat))) {
-        return false;
+      for (const { filmId, sessionId, seats } of ordered) {
+        const session = await schedules.findOne({
+          where: { id: sessionId, film: { id: filmId } },
+          lock: { mode: 'pessimistic_write', tables: ['schedules'] },
+        });
+
+        if (!session || seats.some((seat) => session.taken.includes(seat))) {
+          return false;
+        }
+
+        session.taken.push(...seats);
+        updated.push(session);
       }
 
-      session.taken.push(...seats);
-      await schedules.save(session);
+      await schedules.save(updated);
       return true;
     });
   }

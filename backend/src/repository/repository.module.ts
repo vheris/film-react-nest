@@ -11,7 +11,7 @@ import { FILMS_REPOSITORY } from './films.repository';
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => {
-        const driver = config.get('DATABASE_DRIVER', 'postgres');
+        const driver = config.get<string>('DATABASE_DRIVER', 'postgres');
         if (driver !== 'postgres') {
           throw new Error('DATABASE_DRIVER must be postgres');
         }
