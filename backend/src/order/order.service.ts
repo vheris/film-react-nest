@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 import { FilmsRepository } from '../repository/films.repository';
-import { Film } from '../films/schemas/film.schema';
+import { Film } from '../films/entities/film.entity';
 import { ListResponseDto } from '../common/dto/list-response.dto';
 import { CreateOrderDto, OrderResultDto } from './dto/order.dto';
 
