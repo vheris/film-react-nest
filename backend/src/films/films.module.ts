@@ -1,17 +1,17 @@
-import { Module } from '@nestjs/common';
-import { MongooseModule } from '@nestjs/mongoose';
+import { Inject, Module } from '@nestjs/common';
 
 import { FilmsController } from './films.controller';
 import { FilmsService } from './films.service';
-import { Film, FilmSchema } from './schemas/film.schema';
-import { FilmsRepository } from '../repository/films.repository';
+import { RepositoryModule } from '../repository/repository.module';
+
+import { FILMS_REPOSITORY } from '../repository/films.repository';
+
+Inject(FILMS_REPOSITORY)(FilmsService, undefined, 0);
 
 @Module({
-  imports: [
-    MongooseModule.forFeature([{ name: Film.name, schema: FilmSchema }]),
-  ],
+  imports: [RepositoryModule],
   controllers: [FilmsController],
-  providers: [FilmsService, FilmsRepository],
-  exports: [FilmsRepository],
+  providers: [FilmsService],
+  exports: [RepositoryModule],
 })
 export class FilmsModule {}
