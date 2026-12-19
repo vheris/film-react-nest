@@ -1,24 +1,33 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
 import * as request from 'supertest';
-import { AppModule } from './../src/app.module';
+import { FilmsController } from '../src/films/films.controller';
+import { FilmsService } from '../src/films/films.service';
+import { OrderController } from '../src/order/order.controller';
+import { OrderService } from '../src/order/order.service';
 
-describe('AppController (e2e)', () => {
-  let app: INestApplication;
-
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
+describe('Маршруты афиши', () => {
+  it('возвращает список фильмов и принимает заказ с кодом 200', async () => {
+    const result = { total: 0, items: [] };
+    const module = await Test.createTestingModule({
+      controllers: [FilmsController, OrderController],
+      providers: [
+        { provide: FilmsService, useValue: { findAll: async () => result } },
+        { provide: OrderService, useValue: { create: async () => result } },
+      ],
     }).compile();
-
-    app = moduleFixture.createNestApplication();
+    const app = module.createNestApplication();
+    app.setGlobalPrefix('api/afisha');
     await app.init();
-  });
-
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+    try {
+      await request(app.getHttpServer())
+        .get('/api/afisha/films')
+        .expect(200, result);
+      await request(app.getHttpServer())
+        .post('/api/afisha/order')
+        .send({ tickets: [] })
+        .expect(200, result);
+    } finally {
+      await app.close();
+    }
   });
 });

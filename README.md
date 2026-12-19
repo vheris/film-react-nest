@@ -2,23 +2,41 @@
 
 ## Установка
 
-### PostgreSQL
+### Запуск в Docker
 
-Установите PostgreSQL скачав дистрибутив с официального сайта или используйте Docker.
+В корне проекта скопируйте `.env.example` в `.env`. Задайте разные пароли PostgreSQL и pgAdmin, укажите почту для входа в pgAdmin. Формат логов задаёт `LOG_FORMAT` (`dev`, `json` или `tskv`).
 
-Заполните необходимые параметры БД и пользователя в файле `docker-compose.yml` и запустите контейнер.
-
+```sh
+docker compose up -d --build
+docker compose ps -a
 ```
-docker-compose up -d
+
+Контейнер frontend копирует сборку в общий том и завершается с кодом 0. Nginx раздаёт сайт на http://localhost и проксирует запросы к API и изображениям. pgAdmin доступен на http://localhost:8080. При регистрации сервера в pgAdmin укажите хост `database`, порт `5432` и данные PostgreSQL из `.env`.
+
+Для пустой базы один раз выполните из корня проекта после запуска PostgreSQL
+
+```sh
+for file in prac.init.sql prac.films.sql prac.shedules.sql; do
+  docker compose exec -T database sh -c 'psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "backend/test/$file" || break
+done
+curl -f http://localhost/api/afisha/films
 ```
 
-Восстановите тестовые данные из дампов, выполнив команды из корня проекта:
+### Развёртывание из GHCR
 
+При пуше в `main` GitHub Actions публикует образы backend, frontend и nginx. После успешной публикации скопируйте на сервер `docker-compose.yml`, `.env.example` и каталог `backend/test` с SQL-файлами. Создайте на сервере отдельный `.env`. Для приватных образов сначала выполните `docker login ghcr.io` с правом чтения пакетов.
+
+```sh
+docker compose pull
+docker compose up -d --no-build
+docker compose ps -a
 ```
-docker exec -i postgres_container psql -U postgres -d films < backend/test/prac.init.sql
-docker exec -i postgres_container psql -U postgres -d films < backend/test/prac.films.sql
-docker exec -i postgres_container psql -U postgres -d films < backend/test/prac.shedules.sql
-```
+
+При первом запуске заполните пустую базу командами выше. Для доступа к pgAdmin с другого компьютера используйте SSH-туннель `ssh -L 8080:127.0.0.1:8080 user@host`.
+
+### Локальная разработка
+
+Для запуска только PostgreSQL в Docker подготовьте корневой `.env` и выполните `docker compose up -d database`. Настройки подключения в `backend/.env` должны соответствовать выбранной базе и паролю.
 
 ### Бэкенд
 
